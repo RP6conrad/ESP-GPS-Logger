@@ -1,6 +1,7 @@
 ###Changes (this pull request, version number to be set by the maintainer): firmware update checks
 * Firmware update via the web page (/update) : the uploaded file must start with the ESP32 image magic byte 0xE9, otherwise it is rejected before anything is written.
 * Firmware update : a .bin that does not fit in the partition (or a write error) now aborts the update at once, the running firmware stays untouched.
+* Not tested on boards with 16 MB flash. partitions_16MB.csv has 2 x 1.25 MB app partitions, a 7.x .bin does not fit there (update fails safely, running firmware untouched).
 
 ###Changes SW 7.2i (pull request 53 and 54, Mediazone)
 * Add free choice of Logos, upload Logo1.bin and Logo2.bin to the sd. If present, these will be used (proposal Salvador)
