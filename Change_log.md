@@ -1,3 +1,6 @@
+###Changes SW 7.2f-ui2 / 6.2f-ui2
+* Crash rollback : after 3 crashes in a row (panic, watchdog, brownout) the logger switches back to the firmware in the other app slot, if that holds a valid image. A power off or a normal restart does not count, 30 s of normal running clears the counter.
+###Changes SW 7.2f-ui1 / 6.2f-ui1
 ###Changes (this pull request, version number to be set by the maintainer): firmware update checks
 * Firmware update via the web page (/update) : the uploaded file must start with the ESP32 image magic byte 0xE9, otherwise it is rejected before anything is written.
 * Firmware update : a .bin that does not fit in the partition (or a write error) now aborts the update at once, the running firmware stays untouched.
