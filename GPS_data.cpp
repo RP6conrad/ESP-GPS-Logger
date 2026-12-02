@@ -5,9 +5,31 @@
 #include <soc/uart_reg.h> // Vereist in V1.06 voor directe registertoegang
 
 #define DISPLAY_RESET_SPEED 4000  //reset speed in mm/sek for last run display
-uint16_t _gSpeed[BUFFER_SIZE]; 
-float _lat[BUFFER_ALFA]; 
-float _long[BUFFER_ALFA];
+// Deze buffers (samen 52 KB) staan in IRAM in plaats van in gewoon RAM.
+// IRAM mag alleen per 32 bit gelezen/geschreven worden (vandaar uint32_t
+// voor _gSpeed, floats zijn al 32 bit), maar wordt verder nergens gebruikt.
+// Zo blijft er ~34 KB gewoon RAM over, nodig voor de HTTPS-upload (mbedTLS).
+// Lukt IRAM niet, dan gewoon RAM: werkt hetzelfde, alleen zonder de winst.
+#include "esp_heap_caps.h"
+uint32_t* _gSpeed = nullptr;
+float* _lat = nullptr;
+float* _long = nullptr;
+static void* gpsBuffer(size_t bytes, const char* naam) {
+  void* p = heap_caps_malloc(bytes, MALLOC_CAP_32BIT | MALLOC_CAP_EXEC);  // IRAM
+  bool iram = p != nullptr;
+  if (!p) p = heap_caps_malloc(bytes, MALLOC_CAP_8BIT);
+  if (!p) abort();
+  volatile uint32_t* w = (volatile uint32_t*)p;   // geen memset: die schrijft ook per byte
+  for (size_t i = 0; i < bytes / 4; i++) w[i] = 0;
+  Serial.printf("[GPS] buffer %s %u B in %s\n", naam, (unsigned)bytes, iram ? "IRAM" : "RAM");
+  return p;
+}
+void initGpsBuffers() {
+  if (_gSpeed) return;
+  _gSpeed = (uint32_t*)gpsBuffer(BUFFER_SIZE * sizeof(uint32_t), "gSpeed");
+  _lat = (float*)gpsBuffer(BUFFER_ALFA * sizeof(float), "lat");
+  _long = (float*)gpsBuffer(BUFFER_ALFA * sizeof(float), "long");
+}
 float alfa_exit;//test voor functie afstand punt tot lijn !!
 uint16_t _secSpeed[BUFFER_SIZE];
 int index_GPS=-1;//bij eerste doorgang op 0 beginnen !!
@@ -53,7 +75,7 @@ void GPS_data::push_data(float latitude,float longitude,uint32_t gSpeed) {//gspe
               }
           }      
     index_GPS++;//altijd index ophogen na update alle instanties  
-  _gSpeed[index_GPS%BUFFER_SIZE]=gSpeed;//altijd gSpeed opslaan in array bereik !
+  _gSpeed[index_GPS%BUFFER_SIZE]=(uint16_t)gSpeed;//altijd gSpeed opslaan in array bereik !
   _lat[index_GPS%BUFFER_ALFA]=latitude;
   _long[index_GPS%BUFFER_ALFA]=longitude;
    //alleen afstand optellen als ontvangst goed is, opgelet af en toe sAcc<2  !!!****************************************************
