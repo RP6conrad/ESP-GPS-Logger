@@ -1145,7 +1145,7 @@ void Update_screen(int screen) {
     log_seconds = (millis() - start_hour_millis) / 1000;            //aantal seconden sinds loggen is gestart
     if (S10.avg_s > 2000) { low_speed_seconds = 0; }                //if the speed is higher then 2000 mm/s, reset the counter
     low_speed_seconds++;                                            //update rate e-paper is about 1s....
-    if (low_speed_seconds > 120) { start_hour_millis = millis(); }  //bar will be reset if the 10s speed drops under 2m/s for more then 120 s !!!!
+    if (low_speed_seconds > 120) { start_hour_millis = millis(); }  //bar will be reset if the 10s speed drops under 2m/s for more than 120 s !!!!
     if (field == SPEED8) {
       if (log_seconds > 3600) { start_hour_millis = millis(); }  //reset bar
       if (config.speed_large_font == 1) {
@@ -1265,7 +1265,7 @@ void Update_screen(int screen) {
     display.setFont(&FreeSansBold12pt7b);
     display.setCursor(offset, ROW_1_12PT);
     display.println("No GPS frames for");
-    display.println("more then 10 s.... ");
+    display.println("more than 10 s.... ");
     //display.setCursor(offset,120);
     //display.print(time_now);
   }

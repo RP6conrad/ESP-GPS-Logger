@@ -527,14 +527,14 @@ int New_run_detection(float actual_heading, float S2_speed){
    if((actual_heading-old_heading)<-300.0f) delta_heading=delta_heading+360.0f;
    old_heading=actual_heading;
    heading=actual_heading+delta_heading;
-   /*detectie heading change over 15s is more then 40°, nieuwe run wordt gestart !!***************************************************************************/
+   /*detectie heading change over 15s is more than 40°, nieuwe run wordt gestart !!***************************************************************************/
    int mean_heading_time=MEAN_HEADING_TIME;//tijd in s voor berekening gemiddelde heading
    int straight_course_max=STRAIGHT_COURSE_MAX_DEV;//max hoek afwijking voor rechtdoor herkenning
    int course_deviation_min=JIBE_COURSE_DEVIATION_MIN;//min hoek afwijking om gijp te detecteren, was 40
    int time_delay_new_run=TIME_DELAY_NEW_RUN;//vertraging om nieuwe run te starten, sw 4.59
    heading_SD=heading;
    Mean_heading=Mean_heading*(mean_heading_time*config.sample_rate-1)/(mean_heading_time*config.sample_rate)+heading/(mean_heading_time*config.sample_rate);
-   /*detection stand still, more then 2s with velocity<1m/s**************************************************************************************************/
+   /*detection stand still, more than 2s with velocity<1m/s**************************************************************************************************/
    if(S2_speed>speed_detection_min)velocity_5=1;    //snelheid was hoger dan 4m/s        
    if((S2_speed<standstill_detection_max)&(velocity_5==1))velocity_0=1;//snelheid is kleiner dan 1m/s
    //else velocity_0=0;
