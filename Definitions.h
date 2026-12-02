@@ -86,6 +86,8 @@
 #define WEB_SLEEP_DELAY 1500     //POST /sleep: time for the answer to reach the app before the logger turns off
 #define WEB_SLEEP_MAX_WAIT 180000 //POST /sleep during an upload: wait for it, but never longer than this (the file stays $.gpy and goes next time)
 #define WIFI_HERSTEL_MS 60000   //zo lang mag de Wi-Fi terugkomen als er nog een upload klaarstaat
+#define WIFI_TERUG_MS 30000     //zo lang mag de Wi-Fi terugkomen zonder upload, daarna GPS-stand
+#define WIFI_OPNIEUW_MS 10000   //elke zoveel ms een nieuwe verbindingspoging
 #define BEACON_GEDULD_S 15      //zo lang zonder beacons van het accesspoint voor de ESP de verbinding opgeeft (driver: 6 s)
 //#define WIFI_ALLEEN_BG        //testschakelaar: station alleen 802.11b/g, geen n
 // De drie namen van een .gpy op de kaart, hier en nergens anders:
