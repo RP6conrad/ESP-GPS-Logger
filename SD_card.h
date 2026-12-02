@@ -134,5 +134,7 @@ void TimeZone_env (float timezone);
 uint64_t Free_space(void);
 int Logtime_left (uint64_t);
 void testFileIO(fs::FS &fs, const char * path);
+int sdCheckFile(const char *path, uint32_t *ms = nullptr);  // FatFs check without VFS assert
+extern int sdFatErrors;
 
 #endif
