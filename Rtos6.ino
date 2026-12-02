@@ -89,6 +89,8 @@ void setup() {
     rtc_gpio_deinit(p);     // terug naar normale digitale GPIO-functie
   }
   pinMode(2, INPUT_PULLUP);//for SD_MMC mode....
+  pinMode(13, INPUT_PULLUP);//DAT3 high: SD-NAND stays in SD mode after a reset via EN
+  pinMode(15, INPUT_PULLUP);//CMD
   delay(100);
  // Serial.print("Search SD with GPIO12 low");
   if (T5_version ==T5_VERSION_UNKNOWN) {
