@@ -351,6 +351,10 @@ void Sleep_screen(int choice) {
     // Board Logo's:
     // add special logos - funlogos
     //Board logos
+    if (LogosGeladen){
+       display.drawExampleBitmap(Logo1, 195, 0, 48, 48, GxEPD_BLACK);
+       RTC_Board_Logo = 0;
+      }
     if (RTC_Board_Logo == 1)  //Logo's Simon Dijkstra
       display.drawExampleBitmap(Starboard_logoS_zwart, 195, 0, 48, 48, GxEPD_BLACK);
     if (RTC_Board_Logo == 2)
@@ -392,6 +396,10 @@ void Sleep_screen(int choice) {
     if (RTC_Board_Logo == 20)
       display.drawExampleBitmap(Logo_LISA, 195, 0, 48, 48, GxEPD_BLACK);
     // Zeil Logo's:
+    if (LogosGeladen){
+       display.drawExampleBitmap(Logo2, 195, 50, 48, 48, GxEPD_BLACK);
+       RTC_Sail_Logo = 0;
+      }
     if (RTC_Sail_Logo == 1)  //Logo's Simon Dijkstra
       display.drawExampleBitmap(GAsails_logoS_zwart, 195, 50, 48, 48, GxEPD_BLACK);
     if (RTC_Sail_Logo == 2)

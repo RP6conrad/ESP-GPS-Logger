@@ -92,7 +92,7 @@ struct Config {
   bool screen_orientation=1;//choice for voltage in % or voltage
   bool logTXT=1;// switchinf off .txt files
   bool logUBX=1;//log to .ubx
-  bool logUBX_nav_sat=0;// log nav sat msg to .ubx
+  int logUBX_nav_set=0;// log nav sat msg to .ubx
   bool logSBP=1;//log to .sbp
   bool logGPY=1;//log to .gps
   bool auto_upload_speedsurf=1;
@@ -114,7 +114,7 @@ struct Config {
   int cpu_freq = 80;
   } ;
 extern Config config;
-extern int T5_version;
+extern RTC_DATA_ATTR int T5_version;
 void AddString();
 void logERR( const char * message);
 void Open_files(void);

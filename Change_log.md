@@ -1,4 +1,9 @@
-###Changes (pull request Mediazone, proposal)
+
+###Changes SW 7.2h (pull request 53 and 54, Mediazone)
+* Add free choice of Logos, upload Logo1.bin and Logo2.bin to the sd. If present, these will be used (proposal Salvador)
+* Add lipo voltage to .txt file every hour
+* Add ubx NAV COV to ubx messages for Mike
+* Boot E-paper, some changes for init e-paper with V2.4
 * SoftAP: when a phone leaves, the Wi-Fi stays on as long as web requests keep coming (an app, or a browser on the logger's pages), at least 30 s (AP_GRACE_MS), so a phone that left for a moment (app in the background, a short drop) can come back without a magnet restart. Without requests for 45 s (AP_HTTP_WINDOW_MS) the Wi-Fi goes off as before. A phone that joins again by itself (ESP32AP saved in its settings) does not keep it on.
 * POST /sleep turns the logger off from an app after the files are fetched (same path as a long push, waits for a running upload). GET /sleep answers 405, so an app can see the firmware has it; old firmware answers 404.
 * An empty or cut-off config.txt falls back on config_backup.txt instead of the defaults, so the Wi-Fi settings are kept; the next save then keeps that good backup.

@@ -58,8 +58,12 @@ const char UBLOX_M10_UBX[] PROGMEM = {  //CFG-UART1OUTPROT-UBX = 1, generated wi
 const char UBLOX_M10_NAV_PVT[] PROGMEM = {  //CFG-MSGOUT-UBX_NAV_PVT_UART1, generated with ucenter2 !!
 0xB5,0x62,0x06,0x8A,0x09,0x00,0x01,0x01,0x00,0x00,0x07,0x00,0x91,0x20,0x01,0x54,0x51
 };
+
 const char UBLOX_M10_NAV_DOP[] PROGMEM = {  //CFG-MSGOUT-UBX_NAV_DOP_UART1, generated with ucenter2 !!
 0xB5,0x62,0x06,0x8A,0x09,0x00,0x01,0x01,0x00,0x00,0x39,0x00,0x91,0x20,0x01,0x86,0x4B
+};
+const char UBLOX_M10_NAV_COV[] PROGMEM = {  // CFG-MSGOUT-UBX_NAV_COV_UART1 = 1 (rate per navigatie-epoch)
+0xB5,0x62,0x06,0x8A,0x09,0x00,0x01,0x01,0x00,0x00,0x84,0x00,0x91,0x20,0x01,0xD1,0xC2
 };
 const char UBLOX_M10_NAV_SAT[] PROGMEM = {  //CFG-MSGOUT-UBX_NAV_SAT_UART1, rate 1/10, generated with ucenter2 !!
 0xB5,0x62,0x06,0x8A,0x09,0x00,0x01,0x01,0x00,0x00,0x16,0x00,0x91,0x20,0x0A,0x6C,0xA5//rate 1/10
@@ -160,6 +164,7 @@ const unsigned char NAV_NACK_HEADER[] = { 0x05, 0x00 };
 const unsigned char NAV_ID_HEADER[] = { 0x27, 0x03 };
 const unsigned char MON_GNSS_HEADER[] = { 0x0A, 0x28 };
 const unsigned char NAV_DOP_HEADER[] = { 0x01, 0x04 };
+const unsigned char NAV_COV_HEADER[] = { 0x01, 0x36 };
 const unsigned char MON_VER_HEADER[] = { 0x0A, 0x04 };
 const unsigned char NAV_SAT_HEADER[] = { 0x01, 0x35 };
 enum _ubxMsgType {
@@ -172,7 +177,8 @@ enum _ubxMsgType {
   MT_MON_GNSS,
   MT_NAV_DOP,
   MT_MON_VER,
-  MT_NAV_SAT
+  MT_NAV_SAT,
+  MT_NAV_COV
 };
 struct NAV_DUMMY {
   unsigned char cls;
@@ -289,6 +295,32 @@ struct NAV_DOP {  //payload 18 bytes, total 22 bytes, without (__packed__) 24 by
   unsigned char chkA;
   unsigned char chkB;
 }__attribute__((__packed__));
+
+struct NAV_COV {  //payload 64 bytes, total 72 bytes (6 header + 64 + 2 checksum)
+  unsigned char cls;
+  unsigned char id;
+  unsigned short len;
+  unsigned long iTOW;//payload offset 0, ms
+  unsigned char version;//4, 0x00
+  unsigned char posCovValid;//5, 1 = position covariance matrix valid
+  unsigned char velCovValid;//6, 1 = velocity covariance matrix valid
+  unsigned char reserved0[9];//7..15
+  float posCovNN;//16, m^2
+  float posCovNE;//20
+  float posCovND;//24
+  float posCovEE;//28
+  float posCovED;//32
+  float posCovDD;//36
+  float velCovNN;//40, m^2/s^2
+  float velCovNE;//44
+  float velCovND;//48
+  float velCovEE;//52
+  float velCovED;//56
+  float velCovDD;//60
+  unsigned char chkA;
+  unsigned char chkB;
+}__attribute__((__packed__));
+
 struct VER_EXT{
   char extension[30];
 }__attribute__((__packed__));
@@ -334,6 +366,7 @@ struct UBXMessage {//was union, but messages are overwritten by next message
   MON_GNSS monGNSS;
   MON_VER monVER;
   NAV_SAT navSat;
+  NAV_COV navCOV;
 }__attribute__((__packed__));
 
 extern UBXMessage ubxMessage;  //declaration here, definition in Ublox.cpp

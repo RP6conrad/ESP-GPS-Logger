@@ -12,9 +12,9 @@
 #include <DNSServer.h>
 String IP_adress="0.0.0.0";
 #ifdef AUTO_UPLOAD_SPEEDSURF
-const char SW_version[16]="V 7.2fB74";//Hier staat de software versie voor partitie 2MB !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+const char SW_version[16]="V 7.2h";//Hier staat de software versie voor partitie 2MB !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 #else
-const char SW_version[16]="V 6.2fB74";//Hier staat de software versie voor partitie 1.2MB!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+const char SW_version[16]="V 6.2h";//Hier staat de software versie voor partitie 1.2MB!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 #endif
 #if defined(_GxGDEH0213B73_H_) 
 const char E_paper_version[16]="E-paper 213B73";
@@ -145,6 +145,9 @@ RTC_DATA_ATTR int RTC_bat_choice = 0;
 RTC_DATA_ATTR int RTC_highest_read = STARTVALUE_HIGHEST_READ;
 RTC_DATA_ATTR int T5_version = 0;
 RTC_DATA_ATTR int Awake_count = 0;
+RTC_DATA_ATTR uint8_t Logo1[288];
+RTC_DATA_ATTR uint8_t Logo2[288];
+RTC_DATA_ATTR bool LogosGeladen = false;
 
 class Button_push{
             public:
@@ -224,9 +227,6 @@ void print_wakeup_reason(){
   {  
     case ESP_SLEEP_WAKEUP_EXT0 : Serial.println("Wakeup caused by external signal using RTC_IO");
                                  Awake_count=0;
-                                 if(T5_version==T5_VERSION_V2_4){  pinMode(12, OUTPUT);//necessary for screen refresh if V2.4 !!!
-                                                    digitalWrite(12, HIGH);
-                                                    delay(50);}
                                  pinMode(HOLD_PIN, OUTPUT);
                                  digitalWrite(HOLD_PIN,HIGH);
                                  //reset_boot=false; 
@@ -240,7 +240,10 @@ void print_wakeup_reason(){
                                  rtc_gpio_deinit(WAKE_UP_GPIO_NUM);//was 39   
                                  reed=1;   
                                 // esp_sleep_disableRTC_minimum_voltage_batESP_SLEEP_WAKEUP_ALL);
-                                 if(RTC_voltage_bat<RTC_minimum_voltage_bat){
+                                pinMode(12, OUTPUT);
+                                digitalWrite(12, HIGH);//for power to the E-paper (V2.4)
+                                delay(100);
+                                 if(RTC_voltage_bat<RTC_minimum_voltage_bat){   
                                       Boot_screen();
                                       sleeping_time=40000;//sleep much longer
                                       go_to_sleep(sleeping_time,1); //was 4000
@@ -252,18 +255,19 @@ void print_wakeup_reason(){
     case ESP_SLEEP_WAKEUP_TIMER : Serial.printf("Wakeup caused by timer, count %d\n",Awake_count); 
                                   Awake_count++;    
                                   if(abs(RTC_voltage_bat-RTC_old_voltage_bat)>MINIMUM_VOLTAGE_CHANGE){
-                                    if(T5_version==T5_VERSION_V2_4){  pinMode(12, OUTPUT);//necessary for screen refresh if V2.4 !!!
-                                                        digitalWrite(12, HIGH);
-                                                        delay(50);}
+                                  //if(Awake_count%3==0)  {
+                                    pinMode(12, OUTPUT);//necessary for screen refresh if V2.4 !!!
+                                    digitalWrite(12, HIGH);
+                                    delay(50);
                                     Sleep_screen(RTC_SLEEP_screen);
                                     display.powerDown();
                                     delay(5000);//give the screen some time to go to sleep !!!
                                     RTC_old_voltage_bat=RTC_voltage_bat;
                                     }
                                   if(RTC_voltage_bat<RTC_minimum_voltage_bat){
-                                    if(T5_version==T5_VERSION_V2_4){  pinMode(12, OUTPUT);//necessary for screen refresh if V2.4 !!!
-                                                        digitalWrite(12, HIGH);
-                                                        delay(50);}
+                                      pinMode(12, OUTPUT);//necessary for screen refresh if V2.4 !!!
+                                      digitalWrite(12, HIGH);
+                                      delay(50);
                                       Boot_screen();
                                       display.powerDown();
                                       delay(5000);  //give the screen some time to go to sleep
@@ -330,6 +334,8 @@ void go_to_sleep(uint64_t sleep_time,bool refresh_screen){
   if(refresh_screen==1){
     Sleep_screen(RTC_SLEEP_screen);
     delay(1000);
+    Sleep_screen(RTC_SLEEP_screen);//sometimes bad sleepscreen with V2.4
+    delay(1000);
     display.powerDown();
     delay(5000);//give the E-paper some time to go to sleep.....
     }
@@ -347,8 +353,6 @@ void go_to_sleep(uint64_t sleep_time,bool refresh_screen){
     rtc_gpio_hold_en(p);
     }
   }  
-     
-
   digitalWrite(HOLD_PIN,LOW);  
   pinMode(GO_TO_SLEEP_GPIO,INPUT_PULLUP);
   esp_sleep_enable_timer_wakeup( uS_TO_S_FACTOR*sleep_time);
@@ -964,4 +968,24 @@ void initAdcCal() {
   else if (type == ESP_ADC_CAL_VAL_EFUSE_VREF) Serial.println("Kalibratie: Vref (eFuse)");
   else                                         Serial.println("Kalibratie: default Vref (minder nauwkeurig)");
 }
+void Lipo_status(){
+  static int lastHour; 
+  if (getLocalTime(&tmstruct, 0)) {          // false als de tijd nog niet gezet is
+    if (tmstruct.tm_hour != lastHour) {      // nieuw uur begonnen, schrijf actuele lipo spanning naar SD
+        lastHour = tmstruct.tm_hour;
+        char tekst[64] = "";
+        sprintf(tekst, "Lipo Voltage : %f V @ %d:%d h\n", (RTC_voltage_bat),lastHour,tmstruct.tm_min);
+        logERR(tekst);
+        }
+  } 
+ 
+}
+bool laadBitmap(const char* pad, uint8_t* buf, size_t len) {
+  File f = SD_MMC.open(pad, FILE_READ);
+  if (!f) return false;
+  size_t n = f.read(buf, len);
+  f.close();
+  return n == len;
+}
+
 #endif

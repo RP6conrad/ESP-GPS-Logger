@@ -152,20 +152,27 @@ void Log_to_SD(void) {
       ubxfile.write(0xB5);
       ubxfile.write(0x62);
       ubxfile.write((const uint8_t *)&ubxMessage.navPvt, sizeof(ubxMessage.navPvt));
-
-      static int old_nav_sat_message = 0;
-      if (nav_sat_message != old_nav_sat_message) {
-        old_nav_sat_message = nav_sat_message;
+      if(bitRead(config.logUBX_nav_set,0)){
         ubxfile.write(0xB5);
         ubxfile.write(0x62);
-        ubxfile.write((const uint8_t *)&ubxMessage.navSat, (ubxMessage.navSat.len + 6));  //nav_sat has a variable length, add chkA and chkB !!!
+        ubxfile.write((const uint8_t *)&ubxMessage.navDOP, sizeof(ubxMessage.navDOP));
+        }
+      if(bitRead(config.logUBX_nav_set,1)){  
+        ubxfile.write(0xB5);
+        ubxfile.write(0x62);
+        ubxfile.write((const uint8_t *)&ubxMessage.navCOV, sizeof(ubxMessage.navCOV)); 
+        }
+      if(bitRead(config.logUBX_nav_set,2)){
+        static int old_nav_sat_message = 0;
+        if (nav_sat_message != old_nav_sat_message) {
+          old_nav_sat_message = nav_sat_message;
+          ubxfile.write(0xB5);
+          ubxfile.write(0x62);
+          ubxfile.write((const uint8_t *)&ubxMessage.navSat, (ubxMessage.navSat.len + 6));  //nav_sat has a variable length, add chkA and chkB !!!
+        }
       }
     }
-    if (config.logUBX_nav_sat) {  //only add navDOP msg to ubx file if nav_sat active
-      ubxfile.write(0xB5);
-      ubxfile.write(0x62);
-      ubxfile.write((const uint8_t *)&ubxMessage.navDOP, sizeof(ubxMessage.navDOP));
-    }
+
 #if defined(GPY_H)
     if (config.logGPY == true) {
       log_GPY(gpyfile);
@@ -262,9 +269,9 @@ void loadConfiguration(const char *filename, const char *filename_backup, Config
   config.logTXT = doc["logTXT"] | 1;
   config.logUBX = doc["logUBX"] | 0;
   if (config.sample_rate < 10) {
-    config.logUBX_nav_sat = doc["logUBX_nav_sat"] | 0;
+    config.logUBX_nav_set = doc["logUBX_nav_set"] | 0;
   } else {
-    config.logUBX_nav_sat = 0;
+    config.logUBX_nav_set = 0;
   }
   config.logSBP = doc["logSBP"] | 0;
   config.logGPY = doc["logGPY"] | 1;
@@ -509,7 +516,7 @@ void Session_results_S(GPS_time S) {
     strcat(message, " S");
     dtostrf(S.time_window, 1, 0, tekst);
     strcat(message, tekst);
-    if (config.logUBX_nav_sat) {
+    if (config.logUBX_nav_set>2) {
       sprintf(tekst, " CNO Max: %u Avg: %u Min: %u nr Sat: %u\n", S.Max_cno[i], S.Mean_cno[i], S.Min_cno[i], S.Mean_numSat[i]);
       strcat(message, tekst);
     } else strcat(message, "\n");

@@ -73,7 +73,7 @@ double track_time;
 LijnPassageResultaat startRes;
 LijnPassageResultaat finishRes;
 extern RTC_DATA_ATTR int T5_version;
-
+int wait_for_msgType = MT_NAV_DOP; //default, we wait for NAV_DOP  
 
 void setup() {
   Serial.begin(115200);
@@ -87,15 +87,27 @@ void setup() {
     rtc_gpio_deinit(p);     // terug naar normale digitale GPIO-functie
   }
   pinMode(2, INPUT_PULLUP);//for SD_MMC mode....
-  delay(25);
-  Serial.print("Search SD with GPIO12 low");
-  T5_version = T5_VERSION_UNKNOWN; //RTC memory
-  if (SD_MMC.begin("/sdcard", true)) {T5_version = T5_VERSION_V2_3;Serial.println("Found SD with GPIO12 low, T5 Version 2.3 !!");}
+  delay(100);
+ // Serial.print("Search SD with GPIO12 low");
+  if (T5_version ==T5_VERSION_UNKNOWN) {
+    Serial.println("Test SD with GPIO12 low !");
+    pinMode(12, OUTPUT);
+    digitalWrite(12,LOW);
+    delay(50);
+    if (SD_MMC.begin("/sdcard", true)) {T5_version = T5_VERSION_V2_3;
+    Serial.println("Found SD with GPIO12 low, T5 Version 2.3 !!");
+    }
+  }  
   pinMode(12, OUTPUT);
   digitalWrite(12, HIGH);
   delay(50);
-  if ((SD_MMC.begin("/sdcard", true))&(T5_version==T5_VERSION_UNKNOWN)) {T5_version = T5_VERSION_V2_4;Serial.println("Found SD with GPIO12 high, T5 Version 2.4 !!");}
-  //pinMode(2, INPUT_PULLUP);//for SD_MMC mode....
+  if ((SD_MMC.begin("/sdcard", true))&(T5_version==T5_VERSION_UNKNOWN)) {
+    T5_version = T5_VERSION_V2_4;
+    Serial.println("Found SD with GPIO12 high, T5 Version 2.4 !!");
+    }
+  if(T5_version==T5_VERSION_UNKNOWN){
+    Serial.println("SD not found with GPIO12 high, T5 Version unknown !"); 
+   }
   // Start Preferences in read-only modus (false)
   preferences.begin("gps_config", false);
   // Lees de waarden uit. Als een waarde nog niet bestaat in de NVS (bijv. eerste start),
@@ -193,6 +205,12 @@ void setup() {
         loadConfiguration(filename, filename_backup, config); // load config file
         Serial.print(F("Print config file...")); 
         printFile(filename); 
+        if (!LogosGeladen) {                 // alleen na koude start of reset
+            bool ok1 = laadBitmap("/Logo1.bin", Logo1, sizeof(Logo1));
+            bool ok2 = laadBitmap("/Logo2.bin", Logo2, sizeof(Logo2));
+            LogosGeladen = ok1 && ok2;                       
+          }
+          
   } 
   RTC_calibration_bat= config.cal_bat;
   Serial.print("RTC_calibration_bat = ");
@@ -464,8 +482,10 @@ void taskOne( void * parameter )
           //while (Serial2.available()) { Serial.print(char(Serial2.read()));}
           if((millis()-last_gps_msg)>TIME_OUT_NAV_PVT){trouble_screen=true;}//check for time out nav-pvt msg
           else {trouble_screen=false;}
-          }  
- if ( msgType == MT_NAV_DOP ) {      //Logging after NAV_DOP, ublox sends first NAV_PVT, and then NAV_DOP. 
+          }
+       
+ if ((msgType == MT_NAV_COV)&(config.logUBX)) {wait_for_msgType = MT_NAV_COV;}//only if ubx nav cov is activ, we wait for nav cov !!
+ if (msgType == wait_for_msgType){      //Logging after NAV_DOP, ublox sends first NAV_PVT, and then NAV_DOP. 
         if((ubxMessage.navPvt.numSV>=MIN_numSV_FIRST_FIX)&((ubxMessage.navPvt.sAcc/1000.0f)<MAX_Sacc_FIRST_FIX)&(ubxMessage.navPvt.valid>=7)&(GPS_Signal_OK==false)){
               GPS_Signal_OK=true;
               first_fix_GPS=millis()/1000;
@@ -499,7 +519,8 @@ void taskOne( void * parameter )
                       gps_speed=0;
                       } 
                   Log_to_SD();//hier wordt ook geprint naar serial !!
-                  Ublox.push_data(ubxMessage.navPvt.lat/10000000.0f,ubxMessage.navPvt.lon/10000000.0f,gps_speed);   
+                  Ublox.push_data(ubxMessage.navPvt.lat/10000000.0f,ubxMessage.navPvt.lon/10000000.0f,gps_speed);  
+                  Lipo_status(); //save Lipo voltage to .txt for every hour 
                   // Vertaal binaire data naar leesbare double eenheden
                   double latNu = (double)ubxMessage.navPvt.lat / 10000000.0;
                   double lonNu = (double)ubxMessage.navPvt.lon / 10000000.0;

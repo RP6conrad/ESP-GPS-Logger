@@ -69,7 +69,7 @@
 //#define TOLERANCE 100   //mean adc highest read + TOLERANCE before auto calibrate !!!
 #define FULLY_CHARGED_LIPO_VOLTAGE 4200.0 // to calculate calibration factor :  4200.0/ADC value bij highest reading while charging
 #define uS_TO_S_FACTOR 1000000UL /* Conversion factor for micro seconds to seconds */
-#define TIME_TO_SLEEP  3600UL   //1800UL        /* Time ESP32 will go to sleep (no for 60min, only refresh screen if delta bat > 0.1 V) */
+#define TIME_TO_SLEEP  3600UL   //3600UL        /* Time ESP32 will go to sleep (no for 60min, only refresh screen if delta bat > 0.1 V) */
 #define WDT_TIMEOUT 120             //120 seconds WDT, opgelet zoeken naar ssid time-out<dan 10s !!!
 //#define MAX_COUNT_WDT_TASK0 10   // 600 seconds max downloadtime for files !!!
 #define MIN_numSV_FIRST_FIX 5     //alvorens start loggen, changed from 4 to 5 7.1/2023

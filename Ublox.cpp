@@ -148,7 +148,7 @@ void Init_ublox(void){
         Serial2.write( pgm_read_byte(UBLOX_UBX_NAVDOP_ON+i) );
         }
   Ublox_serial2(wait); 
-  if((config.logUBX_nav_sat)&(config.logUBX)){
+  if((config.logUBX_nav_set>2)&(config.logUBX)){
       Serial.println("Set ublox NAV_SAT_ON ");   
       for(int i = 0; i < sizeof(UBLOX_UBX_NAVSAT_ON); i++) {                        
             Serial2.write( pgm_read_byte(UBLOX_UBX_NAVSAT_ON+i) );
@@ -339,13 +339,20 @@ void Init_ubloxM10(void){
   for(int i = 0; i < sizeof(UBLOX_M10_NAV_DOP); i++) {                        
         Serial2.write( pgm_read_byte(UBLOX_M10_NAV_DOP+i) );
         }
- 
+  Ublox_serial2(wait);  
+  if(config.logUBX){        
+    Serial.println("Set ublox M10 NAV_COV_ON ");   
+    for(int i = 0; i < sizeof(UBLOX_M10_NAV_COV); i++) {                        
+          Serial2.write( pgm_read_byte(UBLOX_M10_NAV_COV+i) );
+          } 
+    Ublox_serial2(wait);    
+    }
   Serial.println("Set ublox max_Svs ");   
   sendNavSpgInfilMaxSvs(config.max_Svs); //max satellites in nav solution  
   Serial.println("Set ublox min elevation Sats ");  
   build_ubx_cfg_min_elevation(config.M10_min_elevation); //minimal elevation above horizon
 
-  if((config.logUBX_nav_sat)&(config.logUBX)){
+  if((bitRead(config.logUBX_nav_set,3))&(config.logUBX)){
       Serial.println("Set ublox M10 NAV_SAT_ON "); 
       if(config.sample_rate<10){ 
         for(int i = 0; i < sizeof(UBLOX_M10_NAV_SAT); i++) {     //NAV_SAT_RATE = sample_rate/10                   
@@ -460,6 +467,7 @@ void calcChecksum(unsigned char* CK,int msgType, int msgSize) {
     else if(msgType==MT_NAV_NACK){CK[0] += ((unsigned char*)(&ubxMessage.navNack))[i];} 
     else if(msgType==MT_NAV_SAT){CK[0] += ((unsigned char*)(&ubxMessage.navSat))[i];} 
     else if(msgType==MT_NAV_ID){CK[0] += ((unsigned char*)(&ubxMessage.ubxId))[i];} 
+    else if(msgType==MT_NAV_COV) {CK[0] += ((unsigned char*)(&ubxMessage.navCOV))[i];} 
     else {CK[0] += ((unsigned char*)(&ubxMessage))[i];}
     CK[1] += CK[0];
   }
@@ -558,6 +566,13 @@ int processGPS() {
           ubxMessage.ubxId.id=ubxMessage.navDummy.id;
           //Serial.println("NAV_ID\n");
         }
+        else if ( compareMsgHeader(NAV_COV_HEADER) ) {
+          currentMsgType = MT_NAV_COV;
+          payloadSize = sizeof(NAV_COV);
+          ubxMessage.navCOV.cls=ubxMessage.navDummy.cls;
+          ubxMessage.navCOV.id=ubxMessage.navDummy.id;
+          //Serial.print("NAV_COV ");
+        }
         else {
           // unknown message type, bail
           currentMsgType = MT_NONE;
@@ -574,10 +589,12 @@ int processGPS() {
         if(currentMsgType==MT_NAV_NACK) {((unsigned char*)(&ubxMessage.navNack))[fpos-2] = c;} 
         if(currentMsgType==MT_NAV_SAT) {((unsigned char*)(&ubxMessage.navSat))[fpos-2] = c;}
         if(currentMsgType==MT_NAV_ID) {((unsigned char*)(&ubxMessage.ubxId))[fpos-2] = c;}  
+        if(currentMsgType==MT_NAV_COV) {((unsigned char*)(&ubxMessage.navCOV))[fpos-2] = c;}  
       }
        if (fpos==6){
         if(currentMsgType==MT_NAV_PVT){ubxMessage.navPvt.len=payloadSize-6;}//safety if .len is wrong
         if(currentMsgType==MT_NAV_DOP){ubxMessage.navDOP.len=payloadSize-6;}//safety if .len is wrong
+        if(currentMsgType==MT_NAV_COV){ubxMessage.navCOV.len=payloadSize-6;}//safety if .len is wrong
         if(currentMsgType==MT_NAV_ID){ payloadSize=ubxMessage.ubxId.len+6;}// .len = 9 bytes for M8, but 10 bytes for M10
         if(currentMsgType==MT_MON_VER){
             if(ubxMessage.monVER.len+6<sizeof(ubxMessage.monVER)){

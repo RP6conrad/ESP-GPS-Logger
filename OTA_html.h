@@ -577,11 +577,14 @@ void html_config(String& webpage){
     Drop_down_menu(config.gnss,5,"GPS + GLONASS + GALILEO + BEIDOU",webpage);
     }   
   webpage += "</select>\n</td><td>gnss choice, for the M10, 3 or 4 gnss simultanous limits the sample rate ! :<br> M8 (ROM version 2.01) : max 2 GNSS (GPS + GLONASS)<br> M8 (ROM version 3.01) : max 3 GNSS (GPS + GLONASS + GALILEO)<br> M9 : max 4 GNSS (GPS + GLONASS + GALILEO + BEIDOU)<br> M10: max 4 GNSS  (GPS + GLONASS + GALILEO + BEIDOU), but depends on sample-rate !</td>\n</tr>\n";
-  //logUBX nav-sat message@rate/10
-  webpage += "<tr><td>logUBX_nav_sat</td><td>\n<select id='logUBX_nav_sat' name='logUBX_nav_sat'>\n";
-  Drop_down_menu(config.logUBX_nav_sat,1,"LOG UBX NAV SAT ON",webpage);
-  Drop_down_menu(config.logUBX_nav_sat,0,"LOG UBX NAV SAT OFF",webpage);
-  webpage += "</select>\n</td><td>logUBX_nav_sat: To save the GPS NAV SAT data in ubx format. For every 10 nav_pvt messages, 1 nav_sat message is saved. This can be used to evaluate the signal quality of your gps (ucenter). Only active if logUBX is ON and rate<10 Hz !!.</td>\n</tr>\n";  
+  //logUBX nav-sat message@rate/10, NAV DOP and NAV COP every message, bit 0=NAV DOP, bit 1 = NAV COV, bit 2 = NAV SAT
+  webpage += "<tr><td>logUBX_nav_set</td><td>\n<select id='logUBX_nav_set' name='logUBX_nav_set'>\n";
+  Drop_down_menu(config.logUBX_nav_set,7,"LOG UBX NAV SAT, NAV DOP, NAV COV ON",webpage); //0b111 = 7
+  Drop_down_menu(config.logUBX_nav_set,3,"LOG UBX NAV DOP + UBX NAV COV ON",webpage); //0b011 = 3
+  Drop_down_menu(config.logUBX_nav_set,2,"LOG UBX NAV DOP ON",webpage); //0b010 = 2
+  Drop_down_menu(config.logUBX_nav_set,4,"LOG UBX NAV SAT ON",webpage);// 0b100 = 4
+  Drop_down_menu(config.logUBX_nav_set,0,"LOG UBX NAV SAT/DOP/COV OFF",webpage);
+  webpage += "</select>\n</td><td>logUBX_nav_set: To save the GPS NAV SAT/ NAV DOP / NAV COP data in ubx format. For every 10 nav_pvt messages, 1 nav_sat message is saved. This can be used to evaluate the signal quality of your gps (ucenter). Only active if logUBX is ON and rate<10 Hz !!.</td>\n</tr>\n";  
   //max_Svs
   webpage += "<tr>\n<td>max Satellites in nav</td><td>\n";
   webpage += "<input size='2' type='number' required name='max_Svs' min='10' max='32' value="+String(config.max_Svs)+" step='1'>\n";

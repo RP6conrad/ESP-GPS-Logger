@@ -472,6 +472,7 @@ void handleFileUpload() {
       webpage += F("<a href='/'>[Back]</a><br><br>");
       append_page_footer();
       server.send(200, "text/html", webpage);
+      LogosGeladen = false;
     } else {
       ReportCouldNotCreateFile("upload");
     }
@@ -574,7 +575,7 @@ void handleConfigUpload() {
     doc["logTXT"] = server.arg("logTXT").toInt();
     doc["logSBP"] = server.arg("logSBP").toInt();
     doc["logUBX"] = server.arg("logUBX").toInt();
-    doc["logUBX_nav_sat"] = server.arg("logUBX_nav_sat").toInt();
+    doc["logUBX_nav_set"] = server.arg("logUBX_nav_set").toInt();
     doc["logGPY"] = server.arg("logGPY").toInt();
     #ifdef AUTO_UPLOAD_SPEEDSURF
     doc["auto_upload_speedsurf"] = server.arg("auto_upload").toInt();
