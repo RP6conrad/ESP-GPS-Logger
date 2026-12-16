@@ -451,6 +451,7 @@ void taskOne( void * parameter )
           }
           #endif
         #if defined (STATIC_DEBUG)
+        Init_GPS_buffers();
         msgType = processGPS(); //debug purposes
         static int testtime;
         if((millis()-testtime)>1000){
