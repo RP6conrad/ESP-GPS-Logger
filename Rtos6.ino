@@ -204,13 +204,7 @@ void setup() {
         Serial.println(F("Loading configuration..."));// Should load default config 
         loadConfiguration(filename, filename_backup, config); // load config file
         Serial.print(F("Print config file...")); 
-        printFile(filename); 
-        if (!LogosGeladen) {                 // alleen na koude start of reset
-            bool ok1 = laadBitmap("/Logo1.bin", Logo1, sizeof(Logo1));
-            bool ok2 = laadBitmap("/Logo2.bin", Logo2, sizeof(Logo2));
-            LogosGeladen = ok1 && ok2;                       
-          }
-          
+        printFile(filename);           
   } 
   RTC_calibration_bat= config.cal_bat;
   Serial.print("RTC_calibration_bat = ");

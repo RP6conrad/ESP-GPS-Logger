@@ -351,7 +351,7 @@ void Sleep_screen(int choice) {
     // Board Logo's:
     // add special logos - funlogos
     //Board logos
-    if (LogosGeladen){
+    if (Logo1_geladen){
        display.drawExampleBitmap(Logo1, 195, 0, 48, 48, GxEPD_BLACK);
        RTC_Board_Logo = 0;
       }
@@ -396,7 +396,7 @@ void Sleep_screen(int choice) {
     if (RTC_Board_Logo == 20)
       display.drawExampleBitmap(Logo_LISA, 195, 0, 48, 48, GxEPD_BLACK);
     // Zeil Logo's:
-    if (LogosGeladen){
+    if (Logo2_geladen){
        display.drawExampleBitmap(Logo2, 195, 50, 48, 48, GxEPD_BLACK);
        RTC_Sail_Logo = 0;
       }

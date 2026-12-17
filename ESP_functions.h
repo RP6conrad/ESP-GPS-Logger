@@ -12,9 +12,9 @@
 #include <DNSServer.h>
 String IP_adress="0.0.0.0";
 #ifdef AUTO_UPLOAD_SPEEDSURF
-const char SW_version[16]="V 7.2h";//Hier staat de software versie voor partitie 2MB !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+const char SW_version[16]="V 7.2i";//Hier staat de software versie voor partitie 2MB !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 #else
-const char SW_version[16]="V 6.2h";//Hier staat de software versie voor partitie 1.2MB!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+const char SW_version[16]="V 6.2i";//Hier staat de software versie voor partitie 1.2MB!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 #endif
 #if defined(_GxGDEH0213B73_H_) 
 const char E_paper_version[16]="E-paper 213B73";
@@ -147,7 +147,8 @@ RTC_DATA_ATTR int T5_version = 0;
 RTC_DATA_ATTR int Awake_count = 0;
 RTC_DATA_ATTR uint8_t Logo1[288];
 RTC_DATA_ATTR uint8_t Logo2[288];
-RTC_DATA_ATTR bool LogosGeladen = false;
+RTC_DATA_ATTR bool Logo1_geladen = false;
+RTC_DATA_ATTR bool Logo2_geladen = false;
 
 class Button_push{
             public:
@@ -418,12 +419,18 @@ void Shut_down(void){
             //delay(3000);// go to sleep screen need some time...
             Close_files();  
             delay(100);
-            }
-       // RTC_old_voltage_bat=0; //to force refresh the sleep screen when shutting down !!!   Off_screen(RTC_OFF_screen);eerst 2s dit scherm
-       // Sleep_screen(RTC_SLEEP_screen);
-      //  delay(1000);
-      //  display.powerDown();
-      //  digitalWrite(HOLD_PIN,LOW);  
+            } 
+          Logo1_geladen = false;
+          bool laadBitmap(const char* pad, uint8_t* buf, size_t len);
+          if (!Logo1_geladen) {                 // alleen na koude start of reset
+                bool ok1 = laadBitmap("/Logo1.bin", Logo1, sizeof(Logo1));
+                Logo1_geladen = ok1;                       
+                }
+          Logo2_geladen = false;    
+          if (!Logo2_geladen) {                 // alleen na koude start of reset
+                bool ok2 = laadBitmap("/Logo2.bin", Logo2, sizeof(Logo2));
+                Logo2_geladen = ok2;                       
+                } 
         go_to_sleep(TIME_TO_SLEEP,1);//got to sleep after 5 s, this to prevent booting when GPIO39 is still low !     
 }
 void GPSTC_info(char *GPSTC_post) {

@@ -471,8 +471,7 @@ void handleFileUpload() {
       webpage += file_size(uploadfile.totalSize/1024) + "</th></tr></table></div>";
       webpage += F("<a href='/'>[Back]</a><br><br>");
       append_page_footer();
-      server.send(200, "text/html", webpage);
-      LogosGeladen = false;
+      server.send(200, "text/html", webpage);   
     } else {
       ReportCouldNotCreateFile("upload");
     }

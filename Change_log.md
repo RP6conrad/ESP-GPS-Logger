@@ -1,6 +1,7 @@
 
-###Changes SW 7.2h (pull request 53 and 54, Mediazone)
+###Changes SW 7.2i (pull request 53 and 54, Mediazone)
 * Add free choice of Logos, upload Logo1.bin and Logo2.bin to the sd. If present, these will be used (proposal Salvador)
+* Logo_Builder.exe is a simple tool that will build the correct bin format for the ESP-GPS. Source Pyhon sketch is in the folder.
 * Add lipo voltage to .txt file every hour
 * Add ubx NAV COV to ubx messages for Mike
 * Boot E-paper, some changes for init e-paper with V2.4
