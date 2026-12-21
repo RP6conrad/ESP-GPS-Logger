@@ -5,11 +5,11 @@
 #include <soc/uart_reg.h> // Vereist in V1.06 voor directe registertoegang
 
 #define DISPLAY_RESET_SPEED 4000  //reset speed in mm/sek for last run display
-uint16_t _gSpeed[BUFFER_SIZE]; 
-float _lat[BUFFER_ALFA]; 
-float _long[BUFFER_ALFA];
+uint16_t *_gSpeed; //buffers pas bij start GPS, zie Init_GPS_buffers()
+float *_lat; 
+float *_long;
 float alfa_exit;//test voor functie afstand punt tot lijn !!
-uint16_t _secSpeed[BUFFER_SIZE];
+uint16_t *_secSpeed;
 int index_GPS=-1;//bij eerste doorgang op 0 beginnen !!
 int index_sec=-1;//bij eerste doorgang op 0 beginnen !!
 int alfa_counter;
@@ -645,7 +645,19 @@ void perpendicular_line(Point p1, Point p2, Point through, double distance_m, Po
     out2->lon = through.lon - (x1_m / meters_per_deg_lon);
     out2->lat = through.lat - (y1_m / meters_per_deg_lat);
 }
+//52 kB GPS buffers pas nu aanmaken : zolang de wifi aan is, heeft de upload dit geheugen nodig
+//1 blok in dezelfde volgorde als vroeger : _secSpeed, 4 bytes (was alfa_exit), _long, _lat, _gSpeed
+void Init_GPS_buffers(void){
+  if(_secSpeed!=NULL) return;
+  uint8_t *buf=(uint8_t*)calloc(4*BUFFER_SIZE+4+8*BUFFER_ALFA,1);
+  if(buf==NULL) ESP.restart();
+  _secSpeed=(uint16_t*)buf;
+  _long=(float*)(buf+2*BUFFER_SIZE+4);
+  _lat=_long+BUFFER_ALFA;
+  _gSpeed=(uint16_t*)(_lat+BUFFER_ALFA);
+}
 int setupGPS(void) {
+  Init_GPS_buffers();
   int Cpu_freq = getCpuFrequencyMhz();
   Serial.print("CPU freq 240 ?= "); Serial.println(Cpu_freq);
   //if((config.sample_rate>5)&(config.logUBX)) Cpu_freq = 80;
