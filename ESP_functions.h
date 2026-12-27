@@ -6,6 +6,8 @@
 
 #include <esp_wifi.h>    //esp_wifi_set_inactive_time: beacon-geduld
 #include <esp_system.h>  //esp_reset_reason
+#include <esp_ota_ops.h> //crash rollback : switch back to the other app slot
+#include <Preferences.h>  //crash rollback : flag in NVS
 #include "driver/adc.h"
 #include "esp_adc_cal.h" //read efuse calibration
 #include "definitions.h"
@@ -16,6 +18,55 @@ const char SW_version[16]="V 7.2i";//Hier staat de software versie voor partitie
 #else
 const char SW_version[16]="V 6.2i";//Hier staat de software versie voor partitie 1.2MB!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 #endif
+//Crash rollback : the Arduino core has no bootloader rollback, so crashes are counted in RTC memory.
+//RTC_NOINIT survives a panic, watchdog or brownout reset, not a power off.
+#define CRASH_MAGIC 0xC0A5B10C
+#define CRASH_LIMIT 3           //crashes in a row before we go back to the other app slot
+#define CRASH_HEALTHY_MS 30000  //running this long without a crash = healthy
+typedef struct { uint32_t magic; uint8_t crash_count; } crash_info_t;
+RTC_NOINIT_ATTR crash_info_t crash_info;  //the address differs per build, so this counter is only valid inside one build
+//"rolled back" flag in NVS, so it also survives into the other firmware (a different build has its RTC variable elsewhere)
+bool crash_rolled_back_get() { Preferences p; p.begin("crashrb", false); bool v = p.getBool("rb", false); p.end(); return v; }
+void crash_rolled_back_set(bool v) { Preferences p; p.begin("crashrb", false); p.putBool("rb", v); p.end(); }
+
+void crash_rollback_check() {  //call at the start of setup(), after Serial.begin
+  esp_reset_reason_t rr = esp_reset_reason();
+  if (crash_info.magic != CRASH_MAGIC || rr == ESP_RST_POWERON) {  //power on, or RTC memory not valid (other build)
+    crash_info.magic = CRASH_MAGIC; crash_info.crash_count = 0;
+    if (rr == ESP_RST_POWERON) return;
+  }
+  //ESP_RST_WDT (RTC watchdog) is also what the power button gives while USB is connected, so it must not count as a crash
+  if (rr != ESP_RST_PANIC && rr != ESP_RST_INT_WDT && rr != ESP_RST_TASK_WDT && rr != ESP_RST_BROWNOUT) return;  //SW reset, WDT, deep sleep : counter unchanged
+  crash_info.crash_count++;
+  Serial.printf("Crash rollback : crash %u of %u (reset reason %d)\n", crash_info.crash_count, CRASH_LIMIT, rr);
+  if (crash_info.crash_count < CRASH_LIMIT) return;
+  crash_info.crash_count = 0;
+  if (crash_rolled_back_get()) {  //the other firmware crashed too, do not switch back and forth
+    Serial.println("Crash rollback : already rolled back once, staying on this firmware");
+    crash_rolled_back_set(false);
+    return;
+  }
+  const esp_partition_t* other = esp_ota_get_next_update_partition(NULL);  //the other app slot
+  const esp_partition_t* running = esp_ota_get_running_partition();
+  uint8_t first_byte = 0;
+  if (other && running && other->address != running->address && esp_partition_read(other, 0, &first_byte, 1) == ESP_OK && first_byte == 0xE9
+      && esp_ota_set_boot_partition(other) == ESP_OK) {
+    crash_rolled_back_set(true);
+    Serial.printf("Crash rollback : too many crashes, back to the firmware in slot %s\n", other->label);
+    delay(100);
+    esp_restart();
+  }
+  Serial.println("Crash rollback : no valid other firmware slot, nothing to go back to");
+}
+
+void crash_rollback_loop() {  //call from loop() : after 30 s without a crash the counter is cleared
+  static bool healthy = false;
+  if (healthy || millis() < CRASH_HEALTHY_MS) return;
+  healthy = true;
+  if (crash_info.crash_count || crash_rolled_back_get()) Serial.println("Crash rollback : running healthy, counter cleared");
+  crash_info.crash_count = 0;
+  if (crash_rolled_back_get()) crash_rolled_back_set(false);  //only write NVS when needed
+}
 #if defined(_GxGDEH0213B73_H_) 
 const char E_paper_version[16]="E-paper 213B73";
 #endif

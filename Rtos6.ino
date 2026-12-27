@@ -77,6 +77,7 @@ int wait_for_msgType = MT_NAV_DOP; //default, we wait for NAV_DOP
 
 void setup() {
   Serial.begin(115200);
+  crash_rollback_check();  //3 crashes in a row : back to the other firmware slot
   Serial.print("Actual CPU freq @ boot"); Serial.println (getCpuFrequencyMhz());
   initAdcCal() ;  //read adc calibration efuse reg
   print_wakeup_reason(); //Print the wakeup reason for ESP32, go back to sleep is timer is wake-up source !
@@ -347,6 +348,7 @@ void loop() {
   vTaskDelay(1);         //dit moet normaal volstaan voor watchdog
   esp_task_wdt_reset();  //en dit... Al de rest opkuisen
   Update_bat();
+  crash_rollback_loop();
   delay(100); 
 }
 
