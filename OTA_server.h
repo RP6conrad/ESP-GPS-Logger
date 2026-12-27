@@ -842,19 +842,34 @@ void OTA_setup(void) {
     },
     []() {
       HTTPUpload& upload = server.upload();
+      static bool update_rejected = false;  //set when the file is not a valid firmware, the running firmware stays untouched
       lastHttpMs = millis();  //a person on this page is here, for the soft AP grace
       if (upload.status == UPLOAD_FILE_START) {
         Serial.printf("Update: %s\n", upload.filename.c_str());
+        update_rejected = false;
         if (!Update.begin(UPDATE_SIZE_UNKNOWN)) {  //start with max available size
           Update.printError(Serial);
+          update_rejected = true;
         }
       } else if (upload.status == UPLOAD_FILE_WRITE) {
+        if (update_rejected) return;  //ignore the rest of a rejected upload
+        //first block : totalSize is still 0 ; every ESP32 app image starts with magic byte 0xE9, anything else is not a firmware .bin
+        if (upload.totalSize == 0 && upload.buf[0] != 0xE9) {
+          Serial.println("Update rejected : not a valid ESP32 firmware file");
+          Update.abort();
+          update_rejected = true;
+          return;
+        }
         /* flashing firmware to ESP*/
         if (Update.write(upload.buf, upload.currentSize) != upload.currentSize) {
           Update.printError(Serial);
+          Update.abort();  //.bin too big for the partition, or write error : stop, running firmware stays untouched
+          update_rejected = true;
         }
       } else if (upload.status == UPLOAD_FILE_END) {
-        if (Update.end(true)) {  //true to set the size to the current progress
+        if (update_rejected) {
+          Serial.println("Update FAILED, firmware not changed");
+        } else if (Update.end(true)) {  //true to set the size to the current progress
           Serial.printf("Update Success: %u\nRebooting...\n", upload.totalSize);
         } else {
           Update.printError(Serial);

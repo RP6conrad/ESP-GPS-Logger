@@ -77,6 +77,8 @@ int wait_for_msgType = MT_NAV_DOP; //default, we wait for NAV_DOP
 
 void setup() {
   Serial.begin(115200);
+  initGpsBuffers();   // GPS buffers in IRAM: keeps normal RAM free
+  crash_rollback_check();  //3 crashes in a row : back to the other firmware slot
   Serial.print("Actual CPU freq @ boot"); Serial.println (getCpuFrequencyMhz());
   initAdcCal() ;  //read adc calibration efuse reg
   print_wakeup_reason(); //Print the wakeup reason for ESP32, go back to sleep is timer is wake-up source !
@@ -87,6 +89,8 @@ void setup() {
     rtc_gpio_deinit(p);     // terug naar normale digitale GPIO-functie
   }
   pinMode(2, INPUT_PULLUP);//for SD_MMC mode....
+  pinMode(13, INPUT_PULLUP);//DAT3 high: SD-NAND stays in SD mode after a reset via EN
+  pinMode(15, INPUT_PULLUP);//CMD
   delay(100);
  // Serial.print("Search SD with GPIO12 low");
   if (T5_version ==T5_VERSION_UNKNOWN) {
@@ -347,6 +351,7 @@ void loop() {
   vTaskDelay(1);         //dit moet normaal volstaan voor watchdog
   esp_task_wdt_reset();  //en dit... Al de rest opkuisen
   Update_bat();
+  crash_rollback_loop();
   delay(100); 
 }
 
@@ -401,23 +406,34 @@ void taskOne( void * parameter )
         SoftAP_connection = false;
         apLeftAt = 0;
         }
-   // Valt de Wi-Fi weg terwijl er nog een bestand klaarstaat voor speedsurf.app,
-   // geef de verbinding dan WIFI_HERSTEL_MS de tijd om terug te komen (de core
-   // verbindt zelf opnieuw na o.a. reden 2 en 200) in plaats van de Wi-Fi meteen
-   // uit te zetten: via een telefoonhotspot valt de verbinding soms even weg, en
-   // een tweede poging lukt dan meestal wel. Zonder wachtrij: zoals altijd.
-   static unsigned long wifiWegSinds = 0;
+   // Valt de Wi-Fi (station) weg, geef de verbinding dan eerst de tijd om terug
+   // te komen in plaats van meteen naar de GPS-stand te gaan: een korte
+   // onderbreking (drukte op de webserver, telefoonhotspot, zwak signaal) is
+   // zo meestal binnen enkele seconden hersteld. Elke WIFI_OPNIEUW_MS een nieuwe
+   // poging; met een upload in de wachtrij is het geduld WIFI_HERSTEL_MS,
+   // anders WIFI_TERUG_MS.
+   static unsigned long wifiWegSinds = 0, wifiPoging = 0;
    bool wifiHerstel = false;
-   if((WiFi.status() != WL_CONNECTED)&(Wifi_on==true)&(SoftAP_connection==false)&uploadWachtrij){
+   if((WiFi.status() != WL_CONNECTED)&(Wifi_on==true)&(SoftAP_connection==false)){
+        const unsigned long geduld = uploadWachtrij ? WIFI_HERSTEL_MS : WIFI_TERUG_MS;
         if (wifiWegSinds == 0) {
-          wifiWegSinds = millis();
-          Serial.println("[WiFi] Weg terwijl er nog een upload klaarstaat, opnieuw verbinden...");
+          wifiWegSinds = wifiPoging = millis();
+          Serial.printf("[WiFi] Verbinding weg, %lu s om terug te komen%s\n", geduld / 1000,
+                        uploadWachtrij ? " (upload klaar)" : "");
+          WiFi.reconnect();
+        } else if (millis() - wifiPoging > WIFI_OPNIEUW_MS) {
+          wifiPoging = millis();
+          Serial.printf("[WiFi] Nieuwe poging na %lu s\n", (millis() - wifiWegSinds) / 1000);
           WiFi.reconnect();
         }
-        wifiHerstel = (millis() - wifiWegSinds) < WIFI_HERSTEL_MS;
-        if (!wifiHerstel) Serial.println("[WiFi] Niet teruggekomen, upload volgende keer");
+        wifiHerstel = (millis() - wifiWegSinds) < geduld;
+        if (!wifiHerstel) Serial.println(uploadWachtrij ? "[WiFi] Niet teruggekomen, upload volgende keer"
+                                                        : "[WiFi] Niet teruggekomen, naar GPS-stand");
         }
-   else if (WiFi.status() == WL_CONNECTED) wifiWegSinds = 0;
+   else if (WiFi.status() == WL_CONNECTED) {
+        if (wifiWegSinds) Serial.printf("[WiFi] Weer verbonden na %lu s\n", (millis() - wifiWegSinds) / 1000);
+        wifiWegSinds = 0;
+        }
    if (wifiHerstel) { vTaskDelay(pdMS_TO_TICKS(100)); continue; }  //nog geen GPS: die start pas als de Wi-Fi echt uit gaat
    if((WiFi.status() != WL_CONNECTED)&(Wifi_on==true)&(SoftAP_connection==false)&!wifiHerstel){
         Serial.println("No Wifi connection !");

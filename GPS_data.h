@@ -192,4 +192,5 @@ double Dis_point_point(Point P1, Point P2);
 void perpendicular_line(Point p1, Point p2, Point through, double distance_m, Point *out1, Point *out2);
 float Alfa_indicator(GPS_speed M250,GPS_speed M100,float actual_heading);
 int setupGPS(void);
+void initGpsBuffers();   // call before the first GPS message
 #endif

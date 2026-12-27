@@ -5,9 +5,31 @@
 #include <soc/uart_reg.h> // Vereist in V1.06 voor directe registertoegang
 
 #define DISPLAY_RESET_SPEED 4000  //reset speed in mm/sek for last run display
-uint16_t _gSpeed[BUFFER_SIZE]; 
-float _lat[BUFFER_ALFA]; 
-float _long[BUFFER_ALFA];
+// Deze buffers (samen 52 KB) staan in IRAM in plaats van in gewoon RAM.
+// IRAM mag alleen per 32 bit gelezen/geschreven worden (vandaar uint32_t
+// voor _gSpeed, floats zijn al 32 bit), maar wordt verder nergens gebruikt.
+// Zo blijft er ~34 KB gewoon RAM over, nodig voor de HTTPS-upload (mbedTLS).
+// Lukt IRAM niet, dan gewoon RAM: werkt hetzelfde, alleen zonder de winst.
+#include "esp_heap_caps.h"
+uint32_t* _gSpeed = nullptr;
+float* _lat = nullptr;
+float* _long = nullptr;
+static void* gpsBuffer(size_t bytes, const char* naam) {
+  void* p = heap_caps_malloc(bytes, MALLOC_CAP_32BIT | MALLOC_CAP_EXEC);  // IRAM
+  bool iram = p != nullptr;
+  if (!p) p = heap_caps_malloc(bytes, MALLOC_CAP_8BIT);
+  if (!p) abort();
+  volatile uint32_t* w = (volatile uint32_t*)p;   // geen memset: die schrijft ook per byte
+  for (size_t i = 0; i < bytes / 4; i++) w[i] = 0;
+  Serial.printf("[GPS] buffer %s %u B in %s\n", naam, (unsigned)bytes, iram ? "IRAM" : "RAM");
+  return p;
+}
+void initGpsBuffers() {
+  if (_gSpeed) return;
+  _gSpeed = (uint32_t*)gpsBuffer(BUFFER_SIZE * sizeof(uint32_t), "gSpeed");
+  _lat = (float*)gpsBuffer(BUFFER_ALFA * sizeof(float), "lat");
+  _long = (float*)gpsBuffer(BUFFER_ALFA * sizeof(float), "long");
+}
 float alfa_exit;//test voor functie afstand punt tot lijn !!
 uint16_t _secSpeed[BUFFER_SIZE];
 int index_GPS=-1;//bij eerste doorgang op 0 beginnen !!
@@ -53,7 +75,7 @@ void GPS_data::push_data(float latitude,float longitude,uint32_t gSpeed) {//gspe
               }
           }      
     index_GPS++;//altijd index ophogen na update alle instanties  
-  _gSpeed[index_GPS%BUFFER_SIZE]=gSpeed;//altijd gSpeed opslaan in array bereik !
+  _gSpeed[index_GPS%BUFFER_SIZE]=(uint16_t)gSpeed;//altijd gSpeed opslaan in array bereik !
   _lat[index_GPS%BUFFER_ALFA]=latitude;
   _long[index_GPS%BUFFER_ALFA]=longitude;
    //alleen afstand optellen als ontvangst goed is, opgelet af en toe sAcc<2  !!!****************************************************
@@ -505,14 +527,14 @@ int New_run_detection(float actual_heading, float S2_speed){
    if((actual_heading-old_heading)<-300.0f) delta_heading=delta_heading+360.0f;
    old_heading=actual_heading;
    heading=actual_heading+delta_heading;
-   /*detectie heading change over 15s is more then 40°, nieuwe run wordt gestart !!***************************************************************************/
+   /*detectie heading change over 15s is more than 40°, nieuwe run wordt gestart !!***************************************************************************/
    int mean_heading_time=MEAN_HEADING_TIME;//tijd in s voor berekening gemiddelde heading
    int straight_course_max=STRAIGHT_COURSE_MAX_DEV;//max hoek afwijking voor rechtdoor herkenning
    int course_deviation_min=JIBE_COURSE_DEVIATION_MIN;//min hoek afwijking om gijp te detecteren, was 40
    int time_delay_new_run=TIME_DELAY_NEW_RUN;//vertraging om nieuwe run te starten, sw 4.59
    heading_SD=heading;
    Mean_heading=Mean_heading*(mean_heading_time*config.sample_rate-1)/(mean_heading_time*config.sample_rate)+heading/(mean_heading_time*config.sample_rate);
-   /*detection stand still, more then 2s with velocity<1m/s**************************************************************************************************/
+   /*detection stand still, more than 2s with velocity<1m/s**************************************************************************************************/
    if(S2_speed>speed_detection_min)velocity_5=1;    //snelheid was hoger dan 4m/s        
    if((S2_speed<standstill_detection_max)&(velocity_5==1))velocity_0=1;//snelheid is kleiner dan 1m/s
    //else velocity_0=0;

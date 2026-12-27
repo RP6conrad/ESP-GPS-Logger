@@ -1,4 +1,5 @@
 #include <LITTLEFS.h>
+#include "ff.h"  //FatFs, for sdCheckFile
 #include "Definitions.h"
 #include "gpx.h"
 #include "sbp.h"
@@ -191,10 +192,10 @@ void loadConfiguration(const char *filename, const char *filename_backup, Config
   // Open file for reading
   File file;
   if (sdOK){
-    if (SD_MMC.exists(filename)) {
+    if (SD_MMC.exists(filename) && sdCheckFile(filename) == FR_OK) {
       Serial.println(F("open the config.txt"));
       file = SD_MMC.open(filename);
-    } else if (SD_MMC.exists(filename_backup)) {
+    } else if (SD_MMC.exists(filename_backup) && sdCheckFile(filename_backup) == FR_OK) {
       Serial.println(F("open the config_backup.txt"));
       file = SD_MMC.open(filename_backup);
     } else {
@@ -221,7 +222,7 @@ void loadConfiguration(const char *filename, const char *filename_backup, Config
     // An empty or cut-off config.txt falls back on config_backup.txt, the copy kept at
     // every save, instead of the defaults (which lose the Wi-Fi settings).
     file.close();
-    if (sdOK && SD_MMC.exists(filename_backup)) file = SD_MMC.open(filename_backup);
+    if (sdOK && SD_MMC.exists(filename_backup) && sdCheckFile(filename_backup) == FR_OK) file = SD_MMC.open(filename_backup);
     else if (LITTLEFS_OK && LITTLEFS.exists(filename_backup)) file = LITTLEFS.open(filename_backup);
     if (file) {
       Serial.println(F("config.txt unreadable, open the config_backup.txt"));
@@ -337,9 +338,9 @@ void loadConfiguration(const char *filename, const char *filename_backup, Config
 void printFile(const char *filename) {
   // Open file for reading
   File file;
-  if(sdOK) file = SD_MMC.open(filename);
+  if(sdOK && sdCheckFile(filename) == FR_OK) file = SD_MMC.open(filename);
   if(LITTLEFS_OK) file = LITTLEFS.open(filename);
-  if (!file.available()) {
+  if (!file || !file.available()) {
     Serial.println(F("Failed to read file"));
     return;
   }
@@ -630,39 +631,68 @@ int Logtime_left (uint64_t kbytes){
     int logtime_left_min = logtime_left_sec/60; 
     return logtime_left_min;   
 }
-void testFileIO(fs::FS &fs, const char * path){
-  File file = fs.open(path);
-  static uint8_t buf[512];
-  size_t len = 0;
-  uint32_t start = millis();
-  uint32_t end = start;
-  if(file){
-    len = file.size();
-    size_t flen = len;
-    start = millis();
-    while(len){
-      size_t toRead = len;
-      if(toRead > 512){
-        toRead = 512;
-      }
-      file.read(buf, toRead);
-      len -= toRead;
-    }
-    end = millis() - start;
-    SD_MMC_read_speed=end;
-    Serial.printf("%u bytes read for %u ms\n", flen, end);
-    file.close();
-  } else {
-    Serial.println("Failed to open file for reading");
+// Checks a file on the SD-NAND directly with FatFs, bypassing the VFS layer.
+// Core 1.0.6 (IDF 3.3) asserts in vfs_fat.c when FatFs returns FR_INT_ERR
+// (broken cluster chain), so a damaged file must never be opened via SD_MMC.
+// Reads the whole file; returns FR_OK, FR_NO_FILE or the FatFs error.
+int sdFatErrors = 0;  // number of damaged files found at boot
+int sdCheckFile(const char *path, uint32_t *ms) {
+  char fpath[80];
+  snprintf(fpath, sizeof(fpath), "0:%s", path);
+  FIL *f = (FIL *)malloc(sizeof(FIL));   // 4 KB, on the heap only during the check (loopTask stack is small)
+  uint8_t *buf = (uint8_t *)malloc(512);
+  if (!f || !buf) {
+    free(f);
+    free(buf);
+    Serial.println("SD: not enough memory to check the file, file skipped");
+    return FR_NOT_ENOUGH_CORE;
   }
-  file = fs.open(path, FILE_WRITE);
+  uint32_t start = millis();
+  FRESULT r = f_open(f, fpath, FA_READ);
+  if (r != FR_OK) {
+    free(f);
+    free(buf);
+    return r;
+  }
+  FSIZE_t size = f_size(f), total = 0;
+  UINT br = 0;
+  do {
+    r = f_read(f, buf, 512, &br);
+    total += br;
+  } while (r == FR_OK && br == 512);
+  f_close(f);
+  free(f);
+  free(buf);
+  if (ms) *ms = millis() - start;
+  if (r == FR_OK && total != size) r = FR_INT_ERR;
+  if (r != FR_OK) {
+    sdFatErrors++;
+    Serial.printf("SD: %s is damaged (FatFs error %d after %lu of %lu bytes), file skipped\n",
+                  path, r, (unsigned long)total, (unsigned long)size);
+  }
+  return r;
+}
+
+void testFileIO(fs::FS &fs, const char * path){
+  uint32_t end = 0;
+  int r = sdCheckFile(path, &end);
+  if (r == FR_OK) {
+    SD_MMC_read_speed=end;
+    Serial.printf("%s read for %u ms\n", path, end);
+  } else if (r != FR_NO_FILE) {
+    // Overwriting would truncate the broken chain and trigger the assert as well.
+    Serial.println("Write test skipped, SD file system needs repair");
+    return;
+  }
+  File file = fs.open(path, FILE_WRITE);
   if(!file){
     Serial.println("Failed to open file for writing");
     return;
   }
 
+  static uint8_t buf[512];
   size_t i;
-  start = millis();
+  uint32_t start = millis();
   for(i=0; i<2048; i++){
     file.write(buf, 512);
   }
